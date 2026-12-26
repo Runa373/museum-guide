@@ -1,0 +1,72 @@
+渡辺美術館ガイド｜Firebase初期設定
+
+このサイトは作品データをHTMLに埋め込みません。Firestoreに作品情報を保存し、画像はFirebase Storageに保存します。Firebaseの設定が終わるまでは作品一覧は表示されません。
+
+【1. Firebaseプロジェクトを作成】
+1) https://console.firebase.google.com/ を開く
+2) プロジェクトを追加（無料のSparkプランで開始可能。利用量によって制限あり）
+3) プロジェクトの概要→ウェブアプリ追加（</>）
+4) 表示されたfirebaseConfigの値を控える
+
+【2. Authenticationを有効化】
+1) Firebaseコンソール→Authentication→始める
+2) Sign-in method→メール/パスワードを有効化
+3) Users→ユーザーを追加し、スタッフ用メールアドレスとパスワードを登録
+
+【3. Firestoreを作成】
+1) Firestore Database→データベースを作成
+2) ロケーションを選ぶ（日本から利用するなら asia-northeast1 が候補）
+3) ルール画面で下記のルールを公開
+
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function isStaff() {
+      return request.auth != null && request.auth.token.email == 'STAFF_EMAIL_HERE';
+    }
+    match /artworks/{artworkId} {
+      allow read: if true;
+      allow create, update, delete: if isStaff();
+    }
+  }
+}
+
+上の STAFF_EMAIL_HERE を Authentication に登録したスタッフのメールアドレスに変更。
+
+【4. Storageを有効化】
+1) Firebaseコンソール→Storage→始める
+2) ルール画面で下記を公開
+
+rules_version = '2';
+service firebase.storage {
+  match /b/{bucket}/o {
+    function isStaff() {
+      return request.auth != null && request.auth.token.email == 'STAFF_EMAIL_HERE';
+    }
+    match /artwork-images/{allPaths=**} {
+      allow read: if true;
+      allow write: if isStaff() && request.resource.size < 5 * 1024 * 1024
+                   && request.resource.contentType.matches('image/.*');
+    }
+  }
+}
+
+こちらも STAFF_EMAIL_HERE を同じメールアドレスに変更。
+
+【5. index.htmlを設定】
+index.htmlをテキストエディタで開き、先頭付近の FIREBASE_CONFIG の6項目をFirebaseウェブアプリの値に置き換える。
+さらに STAFF_EMAIL を、Authenticationに登録したスタッフ用メールアドレスに置き換える。
+※値の前後のダブルクォートは残す。apiKey等をSNSや公開場所に貼り付けないこと（FirebaseのAPIキー自体は通常の秘密鍵ではありませんが、ルールで必ず保護してください）。
+
+【6. GitHub Pagesへ公開】
+index.htmlとSETUP_GUIDE.txtをリポジトリにアップロード。GitHub Pagesはルートのindex.htmlを表示します。
+
+【動作】
+・閲覧者：ログイン不要。Firestoreの作品データを読み取り。
+・スタッフ：Authenticationでログイン。作品追加/編集/削除。
+・画像：Storageにアップロードし、画像URLをFirestoreに保存。
+・誰かが作品を追加/編集/削除すると、開いている閲覧ページにも自動反映。
+・最初は作品0点です。スタッフモードから実際の作品を登録してください。
+
+【重要】
+Firebaseの無料枠・利用制限は変更されることがあります。コンソールで課金プランを求められた場合は、無理に登録せず作業を止めて確認してください。Firestore/Storageのルールを上記のままにし、読み書きを全員許可するルールにはしないでください。
