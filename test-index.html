@@ -1,0 +1,1686 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>渡辺美術館 | デジタル展示案内ガイド</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Google Fonts (和風の明朝体・読みやすいゴシック体) -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+JP:wght@400;500;700&family=Shippori+Mincho:wght@500;600;700&display=swap" rel="stylesheet">
+  <!-- Font Awesome -->
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            museum: {
+              bg: '#F7F6F2',        // 落ち着いた生成り・和紙調のオフホワイト
+              surface: '#FFFFFF',   // 純白カード面
+              border: '#E5E2D9',    // 上品な淡いグレーベージュ
+              ink: '#1F242D',       // 視認性の高い濃紺チャコール
+              muted: '#646B78',     // 落ち着いたグレー
+              navy: '#14213D',      // 深い紺色（メイン）
+              navyLight: '#21345B',
+              gold: '#B59451',      // 上品な金色（アクセント）
+              goldLight: '#F6F0E2',
+              goldDark: '#8F7137',
+            }
+          },
+          fontFamily: {
+            serif: ['"Shippori Mincho"', 'serif'],
+            sans: ['"Noto Sans JP"', '"Inter"', 'sans-serif'],
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    body {
+      background-color: #F7F6F2;
+      color: #1F242D;
+      font-family: "Noto Sans JP", "Inter", sans-serif;
+      -webkit-font-smoothing: antialiased;
+      overflow-x: hidden;
+    }
+    .font-museum-serif {
+      font-family: "Shippori Mincho", serif;
+    }
+    /* iPad / iOS Safari でのタップハイライトとスクロール最適化 */
+    button, a, input, select, textarea {
+      -webkit-tap-highlight-color: transparent;
+    }
+    @keyframes soundWave {
+      0%, 100% { height: 6px; }
+      50% { height: 18px; }
+    }
+    .wave-bar {
+      animation: soundWave 0.9s ease-in-out infinite;
+    }
+    .wave-bar:nth-child(2) { animation-delay: 0.2s; }
+    .wave-bar:nth-child(3) { animation-delay: 0.4s; }
+    .wave-bar:nth-child(4) { animation-delay: 0.1s; }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col selection:bg-museum-gold/20 selection:text-museum-navy">
+
+  <!-- トースト通知（alert() / confirm() は一切使用しない） -->
+  <div id="toast-container" class="fixed bottom-5 left-1/2 -translate-x-1/2 z-50 flex flex-col gap-2 pointer-events-none max-w-md w-full px-4"></div>
+
+  <!-- 削除確認カスタムモーダル（confirm()の代替） -->
+  <div id="confirm-modal" class="hidden fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-white border border-museum-border rounded-2xl max-w-sm w-full p-6 shadow-2xl space-y-4">
+      <div class="flex items-start gap-3">
+        <div class="w-10 h-10 rounded-full bg-red-50 text-red-600 flex items-center justify-center shrink-0">
+          <i class="fa-solid fa-triangle-exclamation"></i>
+        </div>
+        <div class="space-y-1">
+          <h3 id="confirm-modal-title" class="font-museum-serif text-base font-bold text-museum-navy">確認</h3>
+          <p id="confirm-modal-message" class="text-xs text-museum-muted leading-relaxed"></p>
+        </div>
+      </div>
+      <div class="flex items-center justify-end gap-2 pt-2">
+        <button type="button" id="confirm-modal-cancel"
+          class="px-4 py-2 rounded-xl border border-museum-border text-xs font-bold text-museum-muted hover:bg-gray-50 transition">
+          キャンセル
+        </button>
+        <button type="button" id="confirm-modal-ok"
+          class="px-4 py-2 rounded-xl bg-red-600 hover:bg-red-700 text-white text-xs font-bold transition shadow-sm">
+          削除する
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ヘッダー（レスポンシブ対応） -->
+  <header class="sticky top-0 z-30 bg-white/95 backdrop-blur-md border-b border-museum-border shadow-sm">
+    <div class="max-w-6xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-3">
+      <!-- 美術館ロゴ -->
+      <button type="button" onclick="switchView('visitor')" class="flex items-center gap-2.5 text-left min-w-0">
+        <div class="w-9 h-9 rounded-xl bg-museum-navy text-museum-gold flex items-center justify-center shrink-0 shadow-sm">
+          <i class="fa-solid fa-landmark text-sm"></i>
+        </div>
+        <div class="min-w-0">
+          <p class="font-museum-serif text-base sm:text-lg font-bold text-museum-navy leading-none truncate">渡辺美術館</p>
+          <p class="text-[10px] tracking-[0.16em] text-museum-goldDark font-semibold uppercase mt-1 truncate">Digital Guide</p>
+        </div>
+      </button>
+
+      <!-- 右側ユーティリティ（言語切替・モード切替） -->
+      <div class="flex items-center gap-2 sm:gap-3 shrink-0">
+        <!-- お客様画面用 言語切替 -->
+        <select id="global-lang-select" onchange="setGlobalLanguage(this.value)" aria-label="表示言語"
+          class="px-2.5 py-1.5 rounded-lg border border-museum-border bg-museum-bg text-xs font-bold text-museum-navy focus:outline-none focus:border-museum-gold cursor-pointer">
+          <option value="ja">日本語</option>
+          <option value="en">English</option>
+          <option value="zh">中文</option>
+          <option value="ko">한국어</option>
+        </select>
+
+        <!-- お客様 / スタッフ モード切替 -->
+        <div class="flex items-center bg-museum-bg p-1 rounded-full border border-museum-border">
+          <button id="btn-nav-visitor" type="button" onclick="switchView('visitor')"
+            class="px-3 py-1 rounded-full text-xs font-bold transition bg-museum-navy text-white shadow-sm flex items-center gap-1.5">
+            <i class="fa-solid fa-book-open text-[10px]"></i>
+            <span class="hidden sm:inline" data-i18n="navVisitor">展示案内</span>
+          </button>
+          <button id="btn-nav-staff" type="button" onclick="switchView('staff')"
+            class="px-3 py-1 rounded-full text-xs font-bold transition text-museum-muted hover:text-museum-navy flex items-center gap-1.5">
+            <i class="fa-solid fa-lock text-[10px] text-museum-gold"></i>
+            <span class="hidden sm:inline" data-i18n="navStaff">スタッフ</span>
+          </button>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <!-- Firebase未接続バナー（設定が未入力のときのみ表示） -->
+  <div id="firebase-warning-banner" class="hidden bg-amber-50 border-b border-amber-200">
+    <div class="max-w-6xl mx-auto px-4 sm:px-6 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs text-amber-900">
+      <div class="flex items-center gap-2">
+        <i class="fa-solid fa-circle-info text-amber-600 shrink-0"></i>
+        <span>クラウドデータベース（Firebase）の接続設定が未入力です。現在、展示作品は0点として動作しています。</span>
+      </div>
+      <button type="button" onclick="switchView('staff')"
+        class="px-3 py-1 rounded-lg bg-amber-600 hover:bg-amber-700 text-white font-bold transition shrink-0">
+        スタッフ画面で設定する
+      </button>
+    </div>
+  </div>
+
+  <!-- メインコンテンツ -->
+  <main class="flex-1 max-w-6xl w-full mx-auto px-4 sm:px-6 py-6 sm:py-8">
+
+    <!-- ========================================== -->
+    <!-- 1. お客様向け画面（閲覧専用） -->
+    <!-- ========================================== -->
+    <section id="visitor-view" class="space-y-8">
+
+      <!-- ヒーローエリア -->
+      <div class="bg-museum-navy text-white rounded-3xl p-6 sm:p-10 shadow-md relative overflow-hidden border border-museum-gold/30">
+        <div class="relative z-10 max-w-2xl space-y-3">
+          <p class="text-[11px] font-bold tracking-[0.2em] text-museum-gold uppercase" data-i18n="heroEyebrow">
+            WATANABE MUSEUM COLLECTION
+          </p>
+          <h1 class="font-museum-serif text-2xl sm:text-4xl font-bold leading-snug tracking-wide" data-i18n="heroTitle">
+            歴史を知り、美と対話する。
+          </h1>
+          <p class="text-xs sm:text-sm text-slate-200 leading-relaxed" data-i18n="heroSubtitle">
+            渡辺美術館の展示品を、写真・4言語の解説・音声ガイドとともにゆっくりご鑑賞いただけます。
+          </p>
+        </div>
+        <i class="fa-solid fa-landmark absolute -right-6 -bottom-6 text-[140px] text-white/5 pointer-events-none"></i>
+      </div>
+
+      <!-- 今週のおすすめ作品（設定されている場合のみ表示） -->
+      <div id="weekly-pick-section" class="hidden">
+        <div class="bg-white border border-museum-gold/50 rounded-3xl overflow-hidden shadow-sm hover:shadow-md transition cursor-pointer grid grid-cols-1 md:grid-cols-12"
+             onclick="openWeeklyPick()">
+          <div class="md:col-span-5 bg-stone-900 relative min-h-[220px] max-h-[340px]">
+            <img id="weekly-pick-img" src="" alt="" class="w-full h-full object-cover">
+            <span class="absolute top-3 left-3 px-3 py-1 rounded-full bg-museum-gold text-white text-xs font-bold shadow flex items-center gap-1.5">
+              <i class="fa-solid fa-crown text-[10px]"></i>
+              <span data-i18n="weeklyPickBadge">今週のおすすめ</span>
+            </span>
+          </div>
+          <div class="md:col-span-7 p-6 sm:p-8 flex flex-col justify-center space-y-3">
+            <div class="flex items-center gap-2 flex-wrap">
+              <span id="weekly-pick-code" class="px-2.5 py-0.5 rounded-full bg-museum-navy text-white text-[11px] font-mono font-bold"></span>
+              <span id="weekly-pick-era" class="px-2.5 py-0.5 rounded-full bg-museum-goldLight text-museum-navy text-[11px] font-bold border border-museum-gold/30"></span>
+              <span id="weekly-pick-genre" class="px-2.5 py-0.5 rounded-full bg-museum-bg text-museum-muted text-[11px] font-medium"></span>
+            </div>
+            <h2 id="weekly-pick-title" class="font-museum-serif text-xl sm:text-2xl font-bold text-museum-navy leading-snug"></h2>
+            <p id="weekly-pick-artist" class="text-xs text-museum-muted"></p>
+            <p id="weekly-pick-desc" class="text-sm text-museum-ink/85 leading-relaxed line-clamp-3"></p>
+            <div class="pt-2">
+              <span class="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-museum-navy text-white text-xs font-bold shadow-sm">
+                <i class="fa-solid fa-headphones text-museum-gold"></i>
+                <span data-i18n="openGuide">解説・音声ガイドを見る</span>
+              </span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 検索・絞り込みパネル -->
+      <div class="bg-white border border-museum-border rounded-2xl p-4 sm:p-6 shadow-sm space-y-4">
+        <div class="grid grid-cols-1 md:grid-cols-12 gap-3">
+          <!-- キーワード検索 -->
+          <div class="md:col-span-6 relative">
+            <i class="fa-solid fa-magnifying-glass absolute left-3.5 top-1/2 -translate-y-1/2 text-museum-muted text-sm"></i>
+            <input type="search" id="search-input" oninput="applyFilters()"
+              placeholder="作品名・作者・展示番号で検索..."
+              data-i18n-placeholder="searchPlaceholder"
+              class="w-full pl-10 pr-4 py-2.5 rounded-xl border border-museum-border bg-museum-bg/60 text-sm focus:outline-none focus:border-museum-navy focus:bg-white transition">
+          </div>
+
+          <!-- 時代別絞り込み -->
+          <div class="md:col-span-3">
+            <select id="filter-era" onchange="applyFilters()" aria-label="時代で絞り込み"
+              class="w-full px-3.5 py-2.5 rounded-xl border border-museum-border bg-museum-bg/60 text-sm font-medium text-museum-ink focus:outline-none focus:border-museum-navy focus:bg-white transition">
+              <option value="all" data-i18n="allEras">すべての時代</option>
+              <option value="戦国時代">戦国時代</option>
+              <option value="安土桃山時代">安土桃山時代</option>
+              <option value="江戸時代">江戸時代</option>
+              <option value="明治時代">明治時代</option>
+              <option value="大正時代">大正時代</option>
+              <option value="昭和・現代">昭和・現代</option>
+              <option value="その他・時代不明">その他・時代不明</option>
+            </select>
+          </div>
+
+          <!-- ジャンル別絞り込み -->
+          <div class="md:col-span-3">
+            <select id="filter-genre" onchange="applyFilters()" aria-label="ジャンルで絞り込み"
+              class="w-full px-3.5 py-2.5 rounded-xl border border-museum-border bg-museum-bg/60 text-sm font-medium text-museum-ink focus:outline-none focus:border-museum-navy focus:bg-white transition">
+              <option value="all" data-i18n="allGenres">すべてのジャンル</option>
+              <option value="絵画・書画">絵画・書画</option>
+              <option value="武具・甲冑">武具・甲冑</option>
+              <option value="陶磁器・漆器">陶磁器・漆器</option>
+              <option value="仏教美術・工芸">仏教美術・工芸</option>
+              <option value="その他">その他</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="flex items-center justify-between pt-2 border-t border-museum-border/70 text-xs">
+          <p class="font-bold text-museum-navy flex items-center gap-2">
+            <span data-i18n="exhibitListTitle">展示作品一覧</span>
+            <span class="px-2.5 py-0.5 rounded-full bg-museum-navy text-white font-mono">
+              <span id="visitor-count">0</span>
+            </span>
+          </p>
+          <button type="button" id="btn-clear-filters" onclick="clearFilters()"
+            class="hidden text-museum-goldDark hover:underline font-bold" data-i18n="resetFilters">
+            絞り込みを解除
+          </button>
+        </div>
+      </div>
+
+      <!-- 読み込み状態 -->
+      <div id="visitor-loading" class="hidden text-center py-12 space-y-3">
+        <i class="fa-solid fa-circle-notch fa-spin text-2xl text-museum-gold"></i>
+        <p class="text-sm text-museum-muted">クラウドから展示作品を読み込んでいます...</p>
+      </div>
+
+      <!-- 作品が0点のときの空状態（エラーにせず上品に表示） -->
+      <div id="visitor-empty" class="bg-white border border-museum-border rounded-3xl p-10 sm:p-16 text-center space-y-3 shadow-sm">
+        <div class="w-14 h-14 rounded-2xl bg-museum-goldLight text-museum-gold mx-auto flex items-center justify-center">
+          <i class="fa-solid fa-images text-2xl"></i>
+        </div>
+        <h3 id="visitor-empty-title" class="font-museum-serif text-lg font-bold text-museum-navy" data-i18n="emptyTitle">
+          現在、展示作品は登録されていません
+        </h3>
+        <p id="visitor-empty-desc" class="text-xs sm:text-sm text-museum-muted max-w-md mx-auto leading-relaxed" data-i18n="emptyDesc">
+          スタッフモードから作品と画像を登録すると、ここに自動的に表示されます。
+        </p>
+      </div>
+
+      <!-- 展示作品グリッド（画像が大きく見やすいカード） -->
+      <div id="artwork-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
+        <!-- Firestoreから取得した作品を動的描画 -->
+      </div>
+    </section>
+
+    <!-- ========================================== -->
+    <!-- 2. スタッフ向け画面（認証保護・クラウド管理） -->
+    <!-- ========================================== -->
+    <section id="staff-view" class="hidden space-y-6">
+
+      <!-- 2-A. スタッフログイン画面（未認証時） -->
+      <div id="staff-login-panel" class="max-w-md mx-auto bg-white border border-museum-border rounded-3xl p-6 sm:p-8 shadow-sm space-y-6">
+        <div class="text-center space-y-2">
+          <div class="w-12 h-12 rounded-2xl bg-museum-navy text-museum-gold mx-auto flex items-center justify-center shadow-sm">
+            <i class="fa-solid fa-key text-lg"></i>
+          </div>
+          <h2 class="font-museum-serif text-xl font-bold text-museum-navy">スタッフ認証</h2>
+          <p class="text-xs text-museum-muted leading-relaxed">
+            登録済みのスタッフ用メールアドレスとパスワードでログインしてください。
+          </p>
+        </div>
+
+        <form onsubmit="handleStaffLogin(event)" class="space-y-4">
+          <div>
+            <label for="login-email" class="block text-xs font-bold text-museum-navy mb-1">メールアドレス</label>
+            <input type="email" id="login-email" autocomplete="username" required placeholder="staff@example.com"
+              class="w-full px-3.5 py-2.5 rounded-xl border border-museum-border bg-museum-bg/60 text-sm focus:outline-none focus:border-museum-navy focus:bg-white transition">
+          </div>
+          <div>
+            <label for="login-password" class="block text-xs font-bold text-museum-navy mb-1">パスワード</label>
+            <input type="password" id="login-password" autocomplete="current-password" required placeholder="パスワードを入力"
+              class="w-full px-3.5 py-2.5 rounded-xl border border-museum-border bg-museum-bg/60 text-sm focus:outline-none focus:border-museum-navy focus:bg-white transition">
+          </div>
+          <p id="login-error-box" class="hidden p-3 rounded-xl bg-red-50 border border-red-200 text-xs text-red-700 leading-relaxed"></p>
+          <button type="submit" id="btn-login-submit"
+            class="w-full py-3 rounded-xl bg-museum-navy hover:bg-museum-navyLight text-white text-sm font-bold shadow-sm transition flex items-center justify-center gap-2">
+            <i class="fa-solid fa-right-to-bracket text-museum-gold"></i>
+            <span>ログイン</span>
+          </button>
+        </form>
+      </div>
+
+      <!-- 2-B. スタッフ管理ダッシュボード（認証済み時） -->
+      <div id="staff-dashboard-panel" class="hidden space-y-6">
+        <!-- ステータスバー -->
+        <div class="bg-museum-navy text-white rounded-2xl p-5 shadow-sm flex flex-wrap items-center justify-between gap-3 border border-museum-gold/30">
+          <div class="space-y-1">
+            <p class="text-[10px] font-bold tracking-widest text-museum-gold uppercase">STAFF MANAGEMENT STUDIO</p>
+            <h2 class="font-museum-serif text-lg sm:text-xl font-bold">展示作品の管理・クラウド同期</h2>
+            <p class="text-xs text-slate-300">
+              ログイン中：<span id="staff-user-email" class="font-mono text-white"></span>
+            </p>
+          </div>
+          <button type="button" onclick="handleStaffLogout()"
+            class="px-4 py-2 rounded-xl bg-white/10 hover:bg-white/20 border border-white/20 text-xs font-bold text-white transition flex items-center gap-1.5">
+            <i class="fa-solid fa-right-from-bracket"></i>
+            <span>ログアウト</span>
+          </button>
+        </div>
+
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+          <!-- 左：作品追加・編集フォーム -->
+          <div class="lg:col-span-7 bg-white border border-museum-border rounded-2xl p-5 sm:p-6 shadow-sm">
+            <div class="flex items-center justify-between pb-3 mb-4 border-b border-museum-border">
+              <h3 id="form-title" class="font-museum-serif text-lg font-bold text-museum-navy flex items-center gap-2">
+                <i class="fa-solid fa-plus-circle text-museum-gold"></i>
+                <span>新しい展示作品を追加</span>
+              </h3>
+              <button type="button" id="btn-form-cancel" onclick="resetArtworkForm()"
+                class="hidden text-xs font-bold text-museum-muted hover:text-museum-navy">
+                編集をキャンセル
+              </button>
+            </div>
+
+            <form id="artwork-form" onsubmit="handleArtworkSave(event)" class="space-y-4">
+              <input type="hidden" id="edit-id" value="">
+              <input type="hidden" id="edit-existing-image-url" value="">
+              <input type="hidden" id="edit-existing-image-path" value="">
+
+              <!-- 基本情報 -->
+              <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                <div>
+                  <label for="f-code" class="block text-xs font-bold text-museum-navy mb-1">展示番号</label>
+                  <input type="text" id="f-code" placeholder="例：No.1"
+                    class="w-full px-3 py-2 rounded-xl border border-museum-border bg-museum-bg/60 text-sm focus:outline-none focus:border-museum-navy focus:bg-white">
+                </div>
+                <div>
+                  <label for="f-era" class="block text-xs font-bold text-museum-navy mb-1">時代 <span class="text-red-500">*</span></label>
+                  <select id="f-era" required
+                    class="w-full px-3 py-2 rounded-xl border border-museum-border bg-museum-bg/60 text-sm focus:outline-none focus:border-museum-navy focus:bg-white">
+                    <option value="戦国時代">戦国時代</option>
+                    <option value="安土桃山時代">安土桃山時代</option>
+                    <option value="江戸時代" selected>江戸時代</option>
+                    <option value="明治時代">明治時代</option>
+                    <option value="大正時代">大正時代</option>
+                    <option value="昭和・現代">昭和・現代</option>
+                    <option value="その他・時代不明">その他・時代不明</option>
+                  </select>
+                </div>
+                <div>
+                  <label for="f-genre" class="block text-xs font-bold text-museum-navy mb-1">ジャンル <span class="text-red-500">*</span></label>
+                  <select id="f-genre" required
+                    class="w-full px-3 py-2 rounded-xl border border-museum-border bg-museum-bg/60 text-sm focus:outline-none focus:border-museum-navy focus:bg-white">
+                    <option value="絵画・書画">絵画・書画</option>
+                    <option value="武具・甲冑">武具・甲冑</option>
+                    <option value="陶磁器・漆器">陶磁器・漆器</option>
+                    <option value="仏教美術・工芸">仏教美術・工芸</option>
+                    <option value="その他">その他</option>
+                  </select>
+                </div>
+              </div>
+
+              <!-- 作品画像URL（画像ファイルはGitHubリポジトリに配置） -->
+              <div>
+                <label for="f-image-url" class="block text-xs font-bold text-museum-navy mb-1">
+                  作品画像のURL <span id="f-image-required-mark" class="text-red-500">*</span>
+                </label>
+                <div class="p-4 rounded-xl border border-museum-border bg-museum-bg/60 space-y-2">
+                  <input type="url" id="f-image-url" inputmode="url" oninput="handleImageUrlPreview()" placeholder="https://raw.githubusercontent.com/..."
+                    class="w-full px-3 py-2 rounded-xl border border-museum-border bg-white text-sm focus:outline-none focus:border-museum-navy">
+                  <p class="text-[11px] text-museum-muted leading-relaxed">画像ファイルを先にGitHubリポジトリへ追加し、「Raw」からコピーしたURLを貼り付けてください。画像ファイル自体はこの画面からアップロードされません。</p>
+                  <div id="f-image-preview-wrap" class="hidden flex items-center gap-3">
+                    <img id="f-image-preview" src="" alt="画像プレビュー" class="w-24 h-24 rounded-xl object-cover border border-museum-border shadow-sm bg-stone-100">
+                    <p id="f-image-preview-label" class="text-xs text-museum-muted break-all">画像プレビュー</p>
+                  </div>
+                </div>
+              </div>
+
+              <!-- 4言語入力タブ -->
+              <div class="border border-museum-border rounded-2xl p-4 space-y-4 bg-museum-bg/30">
+                <div class="flex items-center justify-between flex-wrap gap-2">
+                  <span class="text-xs font-bold text-museum-navy flex items-center gap-1.5">
+                    <i class="fa-solid fa-language text-museum-gold"></i>
+                    <span>作品情報・解説（4言語）</span>
+                  </span>
+                  <div class="flex items-center gap-1 bg-white p-0.5 rounded-lg border border-museum-border">
+                    <button type="button" onclick="switchFormLangTab('ja')" data-flang="ja" class="flang-tab px-2.5 py-1 rounded-md text-[11px] font-bold bg-museum-navy text-white">日本語*</button>
+                    <button type="button" onclick="switchFormLangTab('en')" data-flang="en" class="flang-tab px-2.5 py-1 rounded-md text-[11px] font-bold text-museum-muted">English</button>
+                    <button type="button" onclick="switchFormLangTab('zh')" data-flang="zh" class="flang-tab px-2.5 py-1 rounded-md text-[11px] font-bold text-museum-muted">中文</button>
+                    <button type="button" onclick="switchFormLangTab('ko')" data-flang="ko" class="flang-tab px-2.5 py-1 rounded-md text-[11px] font-bold text-museum-muted">한국어</button>
+                  </div>
+                </div>
+
+                <!-- 日本語 -->
+                <div id="flang-panel-ja" class="flang-panel space-y-3">
+                  <div>
+                    <label for="f-title-ja" class="block text-xs font-bold text-museum-navy mb-1">作品名（日本語） <span class="text-red-500">*</span></label>
+                    <input type="text" id="f-title-ja" required placeholder="作品タイトルを入力"
+                      class="w-full px-3 py-2 rounded-xl border border-museum-border bg-white text-sm">
+                  </div>
+                  <div>
+                    <label for="f-artist-ja" class="block text-xs font-bold text-museum-navy mb-1">作者・制作年代（日本語） <span class="text-red-500">*</span></label>
+                    <input type="text" id="f-artist-ja" required placeholder="例：不明 / 江戸時代前期"
+                      class="w-full px-3 py-2 rounded-xl border border-museum-border bg-white text-sm">
+                  </div>
+                  <div>
+                    <div class="flex items-center justify-between gap-2 mb-1">
+                      <label for="f-desc-ja" class="block text-xs font-bold text-museum-navy">作品解説（日本語） <span class="text-red-500">*</span></label>
+                      <button type="button" id="btn-voice-input-ja" onclick="toggleVoiceInput('f-desc-ja', 'btn-voice-input-ja', 'voice-status-ja')"
+                        class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-museum-goldLight hover:bg-museum-gold/20 text-museum-navy border border-museum-gold/40 text-[11px] font-bold transition shadow-sm">
+                        <i class="fa-solid fa-microphone text-museum-gold"></i>
+                        <span>音声で文字起こし</span>
+                      </button>
+                    </div>
+                    <p id="voice-status-ja" class="hidden text-[11px] text-red-600 font-bold mb-1.5 flex items-center gap-1.5">
+                      <span class="inline-block w-2 h-2 rounded-full bg-red-500 animate-pulse"></span>
+                      <span>録音中... マイクに向かってお話しください（ボタンを押すと停止します）</span>
+                    </p>
+                    <textarea id="f-desc-ja" rows="3" required placeholder="作品の見どころや特徴を入力（右上のボタンから音声入力も可能です）"
+                      class="w-full px-3 py-2 rounded-xl border border-museum-border bg-white text-sm leading-relaxed"></textarea>
+                  </div>
+                  <div>
+                    <label for="f-history-ja" class="block text-xs font-bold text-museum-navy mb-1">歴史的背景（任意）</label>
+                    <textarea id="f-history-ja" rows="2" placeholder="制作された時代の背景など"
+                      class="w-full px-3 py-2 rounded-xl border border-museum-border bg-white text-sm leading-relaxed"></textarea>
+                  </div>
+                  <div>
+                    <label for="f-note-ja" class="block text-xs font-bold text-museum-navy mb-1">スタッフからの一言（任意）</label>
+                    <textarea id="f-note-ja" rows="2" placeholder="鑑賞のポイントや豆知識など"
+                      class="w-full px-3 py-2 rounded-xl border border-museum-border bg-white text-sm leading-relaxed"></textarea>
+                  </div>
+                </div>
+
+                <!-- 英語 -->
+                <div id="flang-panel-en" class="flang-panel hidden space-y-3">
+                  <input type="text" id="f-title-en" placeholder="Title (English)" class="w-full px-3 py-2 rounded-xl border border-museum-border bg-white text-sm">
+                  <input type="text" id="f-artist-en" placeholder="Artist / Period (English)" class="w-full px-3 py-2 rounded-xl border border-museum-border bg-white text-sm">
+                  <textarea id="f-desc-en" rows="3" placeholder="Description (English)" class="w-full px-3 py-2 rounded-xl border border-museum-border bg-white text-sm"></textarea>
+                  <textarea id="f-history-en" rows="2" placeholder="Historical Background (English)" class="w-full px-3 py-2 rounded-xl border border-museum-border bg-white text-sm"></textarea>
+                  <textarea id="f-note-en" rows="2" placeholder="Curator's Note (English)" class="w-full px-3 py-2 rounded-xl border border-museum-border bg-white text-sm"></textarea>
+                </div>
+
+                <!-- 中国語 -->
+                <div id="flang-panel-zh" class="flang-panel hidden space-y-3">
+                  <input type="text" id="f-title-zh" placeholder="作品名称（中文）" class="w-full px-3 py-2 rounded-xl border border-museum-border bg-white text-sm">
+                  <input type="text" id="f-artist-zh" placeholder="作者・年代（中文）" class="w-full px-3 py-2 rounded-xl border border-museum-border bg-white text-sm">
+                  <textarea id="f-desc-zh" rows="3" placeholder="作品解说（中文）" class="w-full px-3 py-2 rounded-xl border border-museum-border bg-white text-sm"></textarea>
+                  <textarea id="f-history-zh" rows="2" placeholder="历史背景（中文）" class="w-full px-3 py-2 rounded-xl border border-museum-border bg-white text-sm"></textarea>
+                  <textarea id="f-note-zh" rows="2" placeholder="工作人员寄语（中文）" class="w-full px-3 py-2 rounded-xl border border-museum-border bg-white text-sm"></textarea>
+                </div>
+
+                <!-- 韓国語 -->
+                <div id="flang-panel-ko" class="flang-panel hidden space-y-3">
+                  <input type="text" id="f-title-ko" placeholder="작품명 (한국어)" class="w-full px-3 py-2 rounded-xl border border-museum-border bg-white text-sm">
+                  <input type="text" id="f-artist-ko" placeholder="작가 / 제작연대 (한국어)" class="w-full px-3 py-2 rounded-xl border border-museum-border bg-white text-sm">
+                  <textarea id="f-desc-ko" rows="3" placeholder="작품 해설 (한국어)" class="w-full px-3 py-2 rounded-xl border border-museum-border bg-white text-sm"></textarea>
+                  <textarea id="f-history-ko" rows="2" placeholder="역사적 배경 (한국어)" class="w-full px-3 py-2 rounded-xl border border-museum-border bg-white text-sm"></textarea>
+                  <textarea id="f-note-ko" rows="2" placeholder="스태프 한마디 (한국어)" class="w-full px-3 py-2 rounded-xl border border-museum-border bg-white text-sm"></textarea>
+                </div>
+              </div>
+
+              <!-- 今週のおすすめ設定 -->
+              <label for="f-weekly-pick" class="flex items-start gap-2.5 p-3 rounded-xl bg-museum-goldLight/60 border border-museum-gold/40 cursor-pointer">
+                <input type="checkbox" id="f-weekly-pick" class="mt-0.5 w-4 h-4 accent-[#14213D]">
+                <div class="text-xs space-y-0.5">
+                  <p class="font-bold text-museum-navy flex items-center gap-1.5">
+                    <i class="fa-solid fa-crown text-museum-gold"></i>
+                    <span>この作品を「今週のおすすめ」に設定する（1作品のみ）</span>
+                  </p>
+                  <p class="text-museum-muted">保存すると他の作品のおすすめ設定は自動で外れます。</p>
+                </div>
+              </label>
+
+              <!-- エラー表示エリア -->
+              <div id="form-error-box" class="hidden p-3.5 rounded-xl bg-red-50 border border-red-200 text-xs text-red-700 leading-relaxed"></div>
+
+              <!-- 保存中ステータス -->
+              <div id="form-saving-box" class="hidden p-3.5 rounded-xl bg-museum-goldLight border border-museum-gold/40 text-xs text-museum-navy font-bold flex items-center gap-2">
+                <i class="fa-solid fa-circle-notch fa-spin text-museum-gold"></i>
+                <span id="form-saving-text">クラウドへ保存中...</span>
+              </div>
+
+              <button type="submit" id="btn-save-artwork"
+                class="w-full py-3.5 px-4 rounded-xl bg-museum-navy hover:bg-museum-navyLight text-white text-sm font-bold shadow-md transition flex items-center justify-center gap-2 disabled:opacity-50">
+                <i class="fa-solid fa-cloud-arrow-up text-museum-gold"></i>
+                <span id="btn-save-text">クラウドに保存する</span>
+              </button>
+            </form>
+          </div>
+
+          <!-- 右：登録済み作品一覧 -->
+          <div class="lg:col-span-5 bg-white border border-museum-border rounded-2xl p-5 sm:p-6 shadow-sm space-y-4">
+            <div class="flex items-center justify-between pb-3 border-b border-museum-border">
+              <h3 class="font-museum-serif text-lg font-bold text-museum-navy">
+                登録済み作品 (<span id="staff-list-count">0</span>)
+              </h3>
+              <span class="text-[11px] font-bold px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200">
+                リアルタイム同期
+              </span>
+            </div>
+            <div id="staff-artwork-list" class="space-y-3 max-h-[680px] overflow-y-auto pr-1">
+              <!-- JSで動的描画 -->
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 2-C. Firebase接続設定パネル（スタッフ画面下部・常にアクセス可能） -->
+      <div class="bg-white border border-museum-border rounded-2xl p-5 sm:p-6 shadow-sm space-y-4">
+        <div class="flex items-center justify-between flex-wrap gap-2 pb-3 border-b border-museum-border">
+          <h3 class="font-museum-serif text-base font-bold text-museum-navy flex items-center gap-2">
+            <i class="fa-solid fa-database text-museum-gold"></i>
+            <span>Firebase クラウド接続ステータス</span>
+          </h3>
+          <span id="firebase-status-badge" class="px-2.5 py-1 rounded-full text-[11px] font-bold bg-gray-100 text-gray-600 border border-gray-200">
+            未接続
+          </span>
+        </div>
+        <p class="text-xs text-museum-muted leading-relaxed">
+          Firebase（Firestore・Authentication）に接続しています。作品情報はクラウドに同期されます。画像ファイルはGitHubリポジトリに置き、スタッフ画面に画像URLを登録してください。
+        </p>
+        <p id="firebase-error-detail" class="hidden text-xs text-red-700 bg-red-50 border border-red-200 p-3 rounded-xl"></p>
+      </div>
+    </section>
+  </main>
+
+  <!-- フッター -->
+  <footer class="border-t border-museum-border bg-white mt-12">
+    <div class="max-w-6xl mx-auto px-4 sm:px-6 py-6 text-center space-y-1">
+      <p class="font-museum-serif text-sm font-bold text-museum-navy">渡辺美術館 — WATANABE MUSEUM</p>
+      <p class="text-[11px] text-museum-muted">デジタル展示案内ガイド（クラウド同期版）</p>
+    </div>
+  </footer>
+
+  <!-- ========================================== -->
+  <!-- 3. 作品詳細モーダル（多言語・音声読み上げ） -->
+  <!-- ========================================== -->
+  <div id="detail-modal" class="hidden fixed inset-0 z-40 bg-black/65 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4">
+    <div class="bg-white rounded-t-3xl sm:rounded-3xl max-w-2xl w-full max-h-[92vh] overflow-y-auto shadow-2xl border border-museum-border">
+      <div class="sticky top-0 z-10 bg-white/95 backdrop-blur-md px-5 py-3.5 border-b border-museum-border flex items-center justify-between gap-2">
+        <div class="flex items-center gap-1.5 flex-wrap">
+          <span id="m-code" class="px-2.5 py-0.5 rounded-full text-[11px] font-mono font-bold bg-museum-navy text-white"></span>
+          <span id="m-era" class="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-museum-goldLight text-museum-navy border border-museum-gold/30"></span>
+          <span id="m-genre" class="px-2.5 py-0.5 rounded-full text-[11px] bg-museum-bg text-museum-muted font-medium"></span>
+        </div>
+        <button type="button" onclick="closeDetailModal()" aria-label="閉じる"
+          class="w-9 h-9 rounded-full bg-museum-bg hover:bg-museum-border text-museum-ink flex items-center justify-center transition">
+          <i class="fa-solid fa-xmark"></i>
+        </button>
+      </div>
+
+      <!-- 大きな作品画像 -->
+      <div class="bg-stone-900 flex items-center justify-center max-h-[420px] overflow-hidden">
+        <img id="m-image" src="" alt="" class="w-full max-h-[420px] object-contain">
+      </div>
+
+      <div class="p-5 sm:p-7 space-y-5">
+        <div>
+          <h3 id="m-title" class="font-museum-serif text-xl sm:text-2xl font-bold text-museum-navy leading-snug"></h3>
+          <p id="m-artist" class="text-xs sm:text-sm text-museum-muted mt-1"></p>
+        </div>
+
+        <!-- モーダル内言語切替 -->
+        <div class="grid grid-cols-4 gap-1.5">
+          <button type="button" onclick="setModalLanguage('ja')" data-mlang="ja" class="mlang-tab py-2 rounded-xl text-xs font-bold bg-museum-navy text-white">日本語</button>
+          <button type="button" onclick="setModalLanguage('en')" data-mlang="en" class="mlang-tab py-2 rounded-xl text-xs font-bold bg-museum-bg text-museum-ink">English</button>
+          <button type="button" onclick="setModalLanguage('zh')" data-mlang="zh" class="mlang-tab py-2 rounded-xl text-xs font-bold bg-museum-bg text-museum-ink">中文</button>
+          <button type="button" onclick="setModalLanguage('ko')" data-mlang="ko" class="mlang-tab py-2 rounded-xl text-xs font-bold bg-museum-bg text-museum-ink">한국어</button>
+        </div>
+
+        <!-- 音声読み上げプレイヤー -->
+        <div class="bg-museum-goldLight border border-museum-gold/40 rounded-2xl p-4 space-y-3">
+          <div class="flex items-center justify-between gap-2">
+            <span class="text-xs font-bold text-museum-navy flex items-center gap-1.5">
+              <i class="fa-solid fa-volume-high text-museum-gold"></i>
+              <span data-i18n="audioGuideLabel">音声ガイド</span>
+            </span>
+            <div class="flex items-center gap-2">
+              <div id="audio-wave" class="hidden items-end gap-1 h-4">
+                <span class="wave-bar w-1 bg-museum-gold rounded-full"></span>
+                <span class="wave-bar w-1 bg-museum-gold rounded-full"></span>
+                <span class="wave-bar w-1 bg-museum-gold rounded-full"></span>
+                <span class="wave-bar w-1 bg-museum-gold rounded-full"></span>
+              </div>
+              <span id="audio-state-text" class="text-[11px] text-museum-muted font-medium">待機中</span>
+            </div>
+          </div>
+          <div class="flex items-center gap-2">
+            <button type="button" onclick="playSpeech()"
+              class="flex-1 py-2.5 px-4 rounded-xl bg-museum-navy hover:bg-museum-navyLight text-white text-xs font-bold transition flex items-center justify-center gap-2">
+              <i class="fa-solid fa-play"></i>
+              <span data-i18n="playAudio">解説を聴く</span>
+            </button>
+            <button type="button" onclick="stopSpeech()"
+              class="py-2.5 px-4 rounded-xl bg-white hover:bg-gray-50 text-museum-ink border border-museum-border text-xs font-bold transition flex items-center gap-1.5">
+              <i class="fa-solid fa-stop"></i>
+              <span data-i18n="stopAudio">停止</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- 解説本文 -->
+        <div class="space-y-1.5">
+          <h4 class="text-xs font-bold text-museum-navy flex items-center gap-1.5">
+            <i class="fa-solid fa-book-open text-museum-gold"></i>
+            <span data-i18n="descHeading">作品の解説</span>
+          </h4>
+          <p id="m-desc" class="bg-museum-bg border border-museum-border rounded-2xl p-4 text-sm text-museum-ink leading-7 whitespace-pre-line"></p>
+        </div>
+
+        <!-- 歴史的背景 -->
+        <div id="m-history-section" class="hidden space-y-1.5">
+          <h4 class="text-xs font-bold text-museum-navy flex items-center gap-1.5">
+            <i class="fa-solid fa-scroll text-museum-gold"></i>
+            <span data-i18n="historyHeading">歴史的背景</span>
+          </h4>
+          <p id="m-history" class="bg-museum-goldLight/60 border border-museum-gold/30 rounded-2xl p-4 text-xs sm:text-sm text-museum-ink leading-relaxed whitespace-pre-line"></p>
+        </div>
+
+        <!-- スタッフからの一言 -->
+        <div id="m-note-section" class="hidden space-y-1.5">
+          <h4 class="text-xs font-bold text-museum-navy flex items-center gap-1.5">
+            <i class="fa-solid fa-comment-dots text-museum-gold"></i>
+            <span data-i18n="noteHeading">スタッフからの一言</span>
+          </h4>
+          <p id="m-note" class="bg-museum-goldLight border border-museum-gold/40 rounded-2xl p-4 text-xs sm:text-sm text-museum-ink leading-relaxed whitespace-pre-line"></p>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ========================================== -->
+  <!-- JavaScript（Firebase連携・データ完全分離） -->
+  <!-- ========================================== -->
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+    import {
+      getAuth,
+      signInWithEmailAndPassword,
+      signOut,
+      onAuthStateChanged
+    } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+    import {
+      getFirestore,
+      collection,
+      doc,
+      addDoc,
+      updateDoc,
+      deleteDoc,
+      onSnapshot,
+      writeBatch,
+      serverTimestamp
+    } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+    /**
+     * =========================================================================
+     * 【重要】ここに、ご自身の Firebase プロジェクトの接続情報を入力してください。
+     * 架空の情報は一切含まれていません。
+     * すべて空文字のままではクラウド保存は動作せず、0点の閲覧状態で安全に動作します。
+     * =========================================================================
+     */
+    const FIREBASE_CONFIG = {
+      apiKey: "AIzaSyDVFlaZSG1mg02qSxzw7siuLw8UOBuDNJw",
+      authDomain: "watanabe-museum-guide.firebaseapp.com",
+      projectId: "watanabe-museum-guide",
+      storageBucket: "watanabe-museum-guide.firebasestorage.app",
+      messagingSenderId: "243543282723",
+      appId: "1:243543282723:web:d654ae81d2b8bcbe3ecd96",
+      measurementId: "G-CH2D106D5L"
+    };
+
+    const COLLECTION_NAME = "artworks";
+    // UI多言語辞書
+    const I18N = {
+      ja: {
+        navVisitor: "展示案内",
+        navStaff: "スタッフ",
+        heroEyebrow: "WATANABE MUSEUM COLLECTION",
+        heroTitle: "歴史を知り、美と対話する。",
+        heroSubtitle: "渡辺美術館の展示品を、写真・4言語の解説・音声ガイドとともにゆっくりご鑑賞いただけます。",
+        weeklyPickBadge: "今週のおすすめ",
+        openGuide: "解説・音声ガイドを見る",
+        searchPlaceholder: "作品名・作者・展示番号で検索...",
+        allEras: "すべての時代",
+        allGenres: "すべてのジャンル",
+        exhibitListTitle: "展示作品一覧",
+        resetFilters: "絞り込みを解除",
+        emptyTitle: "現在、展示作品は登録されていません",
+        emptyDesc: "スタッフモードから作品と画像を登録すると、ここに自動的に表示されます。",
+        noMatchTitle: "条件に一致する作品が見つかりませんでした",
+        noMatchDesc: "別のキーワードや時代・ジャンルをお試しください。",
+        audioGuideLabel: "音声ガイド",
+        playAudio: "解説を聴く",
+        stopAudio: "停止",
+        descHeading: "作品の解説",
+        historyHeading: "歴史的背景",
+        noteHeading: "スタッフからの一言",
+      },
+      en: {
+        navVisitor: "Gallery",
+        navStaff: "Staff",
+        heroEyebrow: "WATANABE MUSEUM COLLECTION",
+        heroTitle: "Discover History, Converse with Beauty.",
+        heroSubtitle: "Explore the collection with large imagery, multilingual notes, and audio guides.",
+        weeklyPickBadge: "Weekly Pick",
+        openGuide: "View Guide & Audio",
+        searchPlaceholder: "Search by title, artist, or number...",
+        allEras: "All Eras",
+        allGenres: "All Genres",
+        exhibitListTitle: "Exhibits",
+        resetFilters: "Reset Filters",
+        emptyTitle: "No exhibits are currently registered.",
+        emptyDesc: "Exhibits added in Staff Mode will appear here automatically.",
+        noMatchTitle: "No matching exhibits found.",
+        noMatchDesc: "Try a different keyword, era, or genre.",
+        audioGuideLabel: "Audio Guide",
+        playAudio: "Play Audio",
+        stopAudio: "Stop",
+        descHeading: "Description",
+        historyHeading: "Historical Background",
+        noteHeading: "Curator's Note",
+      },
+      zh: {
+        navVisitor: "展品导览",
+        navStaff: "员工管理",
+        heroEyebrow: "WATANABE MUSEUM COLLECTION",
+        heroTitle: "了解历史，对话美学。",
+        heroSubtitle: "通过高清图片、四语解说与语音导览，静心欣赏渡边美术馆的珍藏。",
+        weeklyPickBadge: "本周推荐",
+        openGuide: "查看解说与语音",
+        searchPlaceholder: "搜索作品名称、作者或编号...",
+        allEras: "全部时代",
+        allGenres: "全部类别",
+        exhibitListTitle: "展品列表",
+        resetFilters: "重置筛选",
+        emptyTitle: "目前尚未登记任何展品",
+        emptyDesc: "在员工模式中添加展品和图片后，此处将自动显示。",
+        noMatchTitle: "未找到符合条件的展品",
+        noMatchDesc: "请尝试其他关键词、时代或类别。",
+        audioGuideLabel: "语音导览",
+        playAudio: "收听解说",
+        stopAudio: "停止",
+        descHeading: "作品解说",
+        historyHeading: "历史背景",
+        noteHeading: "工作人员寄语",
+      },
+      ko: {
+        navVisitor: "전시 안내",
+        navStaff: "스태프",
+        heroEyebrow: "WATANABE MUSEUM COLLECTION",
+        heroTitle: "역사를 알고, 아름다움과 대화하다.",
+        heroSubtitle: "사진, 4개 국어 해설 및 음성 가이드와 함께 와타나베 미술관의 전시품을 감상하세요.",
+        weeklyPickBadge: "이번 주의 추천",
+        openGuide: "해설 및 음성 보기",
+        searchPlaceholder: "작품명, 작가, 번호로 검색...",
+        allEras: "모든 시대",
+        allGenres: "모든 장르",
+        exhibitListTitle: "전시 작품 목록",
+        resetFilters: "필터 초기화",
+        emptyTitle: "현재 등록된 전시 작품이 없습니다",
+        emptyDesc: "스태프 모드에서 작품과 이미지를 등록하면 이곳에 자동으로 표시됩니다.",
+        noMatchTitle: "조건에 맞는 작품이 없습니다",
+        noMatchDesc: "다른 검색어, 시대 또는 장르를 선택해 보세요.",
+        audioGuideLabel: "음성 가이드",
+        playAudio: "해설 듣기",
+        stopAudio: "정지",
+        descHeading: "작품 해설",
+        historyHeading: "역사적 배경",
+        noteHeading: "스태프 한마디",
+      }
+    };
+
+    // アプリ状態（初期作品は必ず0点）
+    let artworks = [];
+    let isFirebaseReady = false;
+    let auth = null;
+    let db = null;
+    let currentUser = null;
+    let currentLang = "ja";
+    let modalLang = "ja";
+    let currentModalArtworkId = null;
+
+    // ------------------------------------------
+    // 画面モード切替（お客様 / スタッフ）
+    // ------------------------------------------
+    window.switchView = function (view) {
+      const visitorView = document.getElementById("visitor-view");
+      const staffView = document.getElementById("staff-view");
+      const btnVisitor = document.getElementById("btn-nav-visitor");
+      const btnStaff = document.getElementById("btn-nav-staff");
+
+      if (view === "staff") {
+        visitorView.classList.add("hidden");
+        staffView.classList.remove("hidden");
+        btnStaff.className = "px-3 py-1 rounded-full text-xs font-bold transition bg-museum-navy text-white shadow-sm flex items-center gap-1.5";
+        btnVisitor.className = "px-3 py-1 rounded-full text-xs font-bold transition text-museum-muted hover:text-museum-navy flex items-center gap-1.5";
+        updateStaffAuthUi();
+      } else {
+        staffView.classList.add("hidden");
+        visitorView.classList.remove("hidden");
+        btnVisitor.className = "px-3 py-1 rounded-full text-xs font-bold transition bg-museum-navy text-white shadow-sm flex items-center gap-1.5";
+        btnStaff.className = "px-3 py-1 rounded-full text-xs font-bold transition text-museum-muted hover:text-museum-navy flex items-center gap-1.5";
+      }
+    };
+
+    // ------------------------------------------
+    // Firebase 初期化・リアルタイム同期
+    // ------------------------------------------
+    function initFirebase() {
+      const warningBanner = document.getElementById("firebase-warning-banner");
+      const statusBadge = document.getElementById("firebase-status-badge");
+      const errorDetail = document.getElementById("firebase-error-detail");
+
+      // 必須の設定値が入力されているか確認
+      const hasConfig = Boolean(
+        FIREBASE_CONFIG.apiKey &&
+        FIREBASE_CONFIG.projectId &&
+        FIREBASE_CONFIG.appId
+      );
+
+      if (!hasConfig) {
+        isFirebaseReady = false;
+        if (warningBanner) warningBanner.classList.remove("hidden");
+        if (statusBadge) {
+          statusBadge.textContent = "未接続";
+          statusBadge.className = "px-2.5 py-1 rounded-full text-[11px] font-bold bg-amber-50 text-amber-700 border border-amber-200";
+        }
+        renderVisitorView();
+        return;
+      }
+
+      try {
+        const app = initializeApp(FIREBASE_CONFIG);
+        auth = getAuth(app);
+        db = getFirestore(app);
+        isFirebaseReady = true;
+
+        if (warningBanner) warningBanner.classList.add("hidden");
+        if (statusBadge) {
+          statusBadge.textContent = "接続済み";
+          statusBadge.className = "px-2.5 py-1 rounded-full text-[11px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200";
+        }
+        if (errorDetail) errorDetail.classList.add("hidden");
+
+        onAuthStateChanged(auth, (user) => {
+          currentUser = user || null;
+          updateStaffAuthUi();
+        });
+
+        const loadingEl = document.getElementById("visitor-loading");
+        if (loadingEl) loadingEl.classList.remove("hidden");
+
+        // Firestoreのリアルタイム購読
+        onSnapshot(
+          collection(db, COLLECTION_NAME),
+          (snapshot) => {
+            if (loadingEl) loadingEl.classList.add("hidden");
+            artworks = snapshot.docs.map((d) => ({
+              id: d.id,
+              ...d.data()
+            }));
+            renderVisitorView();
+            renderStaffList();
+          },
+          (err) => {
+            if (loadingEl) loadingEl.classList.add("hidden");
+            console.error("Firestore読み込みエラー:", err);
+            if (errorDetail) {
+              errorDetail.textContent = `データの読み込みに失敗しました: ${err.message}`;
+              errorDetail.classList.remove("hidden");
+            }
+            renderVisitorView();
+          }
+        );
+      } catch (err) {
+        console.error("Firebase初期化エラー:", err);
+        isFirebaseReady = false;
+        if (warningBanner) warningBanner.classList.remove("hidden");
+        if (statusBadge) {
+          statusBadge.textContent = "接続エラー";
+          statusBadge.className = "px-2.5 py-1 rounded-full text-[11px] font-bold bg-red-50 text-red-700 border border-red-200";
+        }
+        if (errorDetail) {
+          errorDetail.textContent = `Firebase初期化エラー: ${err.message}`;
+          errorDetail.classList.remove("hidden");
+        }
+        renderVisitorView();
+      }
+    }
+
+    // ------------------------------------------
+    // スタッフ認証（Firebase Authentication）
+    // ------------------------------------------
+    function updateStaffAuthUi() {
+      const loginPanel = document.getElementById("staff-login-panel");
+      const dashboardPanel = document.getElementById("staff-dashboard-panel");
+      const emailEl = document.getElementById("staff-user-email");
+
+      if (currentUser) {
+        loginPanel.classList.add("hidden");
+        dashboardPanel.classList.remove("hidden");
+        emailEl.textContent = currentUser.email || "スタッフ認証済み";
+        renderStaffList();
+      } else {
+        loginPanel.classList.remove("hidden");
+        dashboardPanel.classList.add("hidden");
+      }
+    }
+
+    window.handleStaffLogin = async function (e) {
+      e.preventDefault();
+      const errBox = document.getElementById("login-error-box");
+      const submitBtn = document.getElementById("btn-login-submit");
+      errBox.classList.add("hidden");
+      if (!auth || !isFirebaseReady) {
+        errBox.textContent = "Firebaseに接続できません。接続設定と通信状態を確認してください。";
+        errBox.classList.remove("hidden");
+        return;
+      }
+      const email = document.getElementById("login-email").value.trim();
+      const password = document.getElementById("login-password").value;
+      submitBtn.disabled = true;
+      try {
+        await signInWithEmailAndPassword(auth, email, password);
+        document.getElementById("login-password").value = "";
+        showToast("スタッフとしてログインしました。", "success");
+      } catch (err) {
+        console.error("ログインエラー:", err);
+        errBox.textContent = "ログインできませんでした。メールアドレスとパスワードを確認してください。";
+        errBox.classList.remove("hidden");
+      } finally {
+        submitBtn.disabled = false;
+      }
+    };
+
+    window.handleStaffLogout = async function () {
+      if (auth && auth.currentUser) {
+        try {
+          await signOut(auth);
+        } catch (_) {}
+      }
+      currentUser = null;
+      resetArtworkForm();
+      updateStaffAuthUi();
+      showToast("ログアウトしました。", "info");
+    };
+
+    window.setGlobalLanguage = function (lang) {
+      currentLang = lang;
+      const dict = I18N[lang] || I18N.ja;
+      document.querySelectorAll("[data-i18n]").forEach((el) => {
+        const key = el.getAttribute("data-i18n");
+        if (dict[key]) el.textContent = dict[key];
+      });
+      document.querySelectorAll("[data-i18n-placeholder]").forEach((el) => {
+        const key = el.getAttribute("data-i18n-placeholder");
+        if (dict[key]) el.setAttribute("placeholder", dict[key]);
+      });
+      renderVisitorView();
+    };
+
+    function getText(map, lang) {
+      if (!map || typeof map !== "object") return "";
+      return (map[lang] && map[lang].trim()) || (map.ja && map.ja.trim()) || "";
+    }
+
+    // ------------------------------------------
+    // お客様画面の描画・絞り込み
+    // ------------------------------------------
+    window.applyFilters = function () {
+      renderVisitorView();
+    };
+
+    window.clearFilters = function () {
+      document.getElementById("search-input").value = "";
+      document.getElementById("filter-era").value = "all";
+      document.getElementById("filter-genre").value = "all";
+      renderVisitorView();
+    };
+
+    function renderVisitorView() {
+      const grid = document.getElementById("artwork-grid");
+      const emptyEl = document.getElementById("visitor-empty");
+      const emptyTitle = document.getElementById("visitor-empty-title");
+      const emptyDesc = document.getElementById("visitor-empty-desc");
+      const countEl = document.getElementById("visitor-count");
+      const clearBtn = document.getElementById("btn-clear-filters");
+      const weeklySection = document.getElementById("weekly-pick-section");
+
+      // 今週のおすすめ描画
+      const weeklyPick = artworks.find((a) => a.isWeeklyPick === true);
+      if (weeklyPick) {
+        weeklySection.classList.remove("hidden");
+        document.getElementById("weekly-pick-img").src = weeklyPick.imageUrl || "";
+        document.getElementById("weekly-pick-code").textContent = weeklyPick.code || "";
+        document.getElementById("weekly-pick-era").textContent = weeklyPick.era || "";
+        document.getElementById("weekly-pick-genre").textContent = weeklyPick.genre || "";
+        document.getElementById("weekly-pick-title").textContent = getText(weeklyPick.titles, currentLang);
+        document.getElementById("weekly-pick-artist").textContent = getText(weeklyPick.artists, currentLang);
+        document.getElementById("weekly-pick-desc").textContent = getText(weeklyPick.descriptions, currentLang);
+      } else {
+        weeklySection.classList.add("hidden");
+      }
+
+      // 検索・絞り込み
+      const keyword = (document.getElementById("search-input").value || "").trim().toLowerCase();
+      const era = document.getElementById("filter-era").value;
+      const genre = document.getElementById("filter-genre").value;
+
+      const isFiltered = keyword !== "" || era !== "all" || genre !== "all";
+      clearBtn.classList.toggle("hidden", !isFiltered);
+
+      const filtered = artworks.filter((item) => {
+        if (era !== "all" && item.era !== era) return false;
+        if (genre !== "all" && item.genre !== genre) return false;
+        if (keyword) {
+          const hay = [
+            item.code,
+            item.era,
+            item.genre,
+            item.titles?.ja, item.titles?.en, item.titles?.zh, item.titles?.ko,
+            item.artists?.ja, item.artists?.en, item.artists?.zh, item.artists?.ko
+          ].filter(Boolean).join(" ").toLowerCase();
+          if (!hay.includes(keyword)) return false;
+        }
+        return true;
+      });
+
+      countEl.textContent = filtered.length;
+      const dict = I18N[currentLang] || I18N.ja;
+
+      if (filtered.length === 0) {
+        grid.innerHTML = "";
+        emptyEl.classList.remove("hidden");
+        if (artworks.length === 0) {
+          emptyTitle.textContent = dict.emptyTitle;
+          emptyDesc.textContent = dict.emptyDesc;
+        } else {
+          emptyTitle.textContent = dict.noMatchTitle;
+          emptyDesc.textContent = dict.noMatchDesc;
+        }
+        return;
+      }
+
+      emptyEl.classList.add("hidden");
+      grid.innerHTML = filtered.map((art) => {
+        const title = getText(art.titles, currentLang);
+        const artist = getText(art.artists, currentLang);
+        const desc = getText(art.descriptions, currentLang);
+        const imgUrl = art.imageUrl || "https://placehold.co/800x600/14213D/F6F0E2?text=No+Image";
+        return `
+          <article onclick="openDetailModal('${escapeAttr(art.id)}')"
+            class="bg-white border border-museum-border hover:border-museum-gold/70 rounded-2xl overflow-hidden shadow-sm hover:shadow-md transition cursor-pointer flex flex-col group">
+            <div class="relative aspect-[4/3] bg-stone-900 overflow-hidden">
+              <img src="${escapeAttr(imgUrl)}" alt="${escapeAttr(title)}"
+                onerror="this.src='https://placehold.co/800x600/14213D/F6F0E2?text=Image'"
+                class="w-full h-full object-cover group-hover:scale-[1.03] transition-transform duration-300">
+              <div class="absolute top-2.5 left-2.5 flex items-center gap-1.5 flex-wrap">
+                ${art.code ? `<span class="px-2.5 py-0.5 rounded-full bg-museum-navy/90 text-white text-[10px] font-mono font-bold">${escapeHtml(art.code)}</span>` : ""}
+                <span class="px-2.5 py-0.5 rounded-full bg-white/95 text-museum-navy text-[10px] font-bold shadow-sm">${escapeHtml(art.era || "")}</span>
+              </div>
+              ${art.isWeeklyPick ? `<span class="absolute top-2.5 right-2.5 px-2 py-0.5 rounded-full bg-museum-gold text-white text-[10px] font-bold shadow"><i class="fa-solid fa-crown text-[9px] mr-1"></i>${escapeHtml(dict.weeklyPickBadge)}</span>` : ""}
+            </div>
+            <div class="p-4 sm:p-5 flex-1 flex flex-col gap-2">
+              <h3 class="font-museum-serif text-lg font-bold text-museum-navy group-hover:text-museum-goldDark transition leading-snug">${escapeHtml(title)}</h3>
+              <p class="text-xs text-museum-muted">${escapeHtml(artist)}</p>
+              <p class="text-xs sm:text-sm text-museum-ink/85 line-clamp-2 leading-relaxed mt-0.5">${escapeHtml(desc)}</p>
+              <div class="mt-auto pt-3 flex items-center justify-between text-xs font-bold text-museum-navy border-t border-museum-border/60">
+                <span class="text-museum-muted font-medium">${escapeHtml(art.genre || "")}</span>
+                <span class="inline-flex items-center gap-1 text-museum-navy">
+                  <i class="fa-solid fa-headphones text-museum-gold"></i>
+                  <span>${escapeHtml(dict.openGuide)}</span>
+                </span>
+              </div>
+            </div>
+          </article>
+        `;
+      }).join("");
+    }
+
+    window.openWeeklyPick = function () {
+      const pick = artworks.find((a) => a.isWeeklyPick === true);
+      if (pick) openDetailModal(pick.id);
+    };
+
+    // ------------------------------------------
+    // 詳細モーダル・音声読み上げ
+    // ------------------------------------------
+    window.openDetailModal = function (id) {
+      const art = artworks.find((a) => a.id === id);
+      if (!art) return;
+      stopSpeech();
+      currentModalArtworkId = id;
+      modalLang = currentLang;
+
+      document.getElementById("m-code").textContent = art.code || "—";
+      document.getElementById("m-era").textContent = art.era || "";
+      document.getElementById("m-genre").textContent = art.genre || "";
+      document.getElementById("m-image").src = art.imageUrl || "https://placehold.co/800x600/14213D/F6F0E2?text=No+Image";
+      document.getElementById("m-image").alt = getText(art.titles, modalLang);
+
+      updateModalText(art);
+      updateModalLangButtons();
+      document.getElementById("detail-modal").classList.remove("hidden");
+    };
+
+    window.closeDetailModal = function () {
+      stopSpeech();
+      currentModalArtworkId = null;
+      document.getElementById("detail-modal").classList.add("hidden");
+    };
+
+    window.setModalLanguage = function (lang) {
+      const art = artworks.find((a) => a.id === currentModalArtworkId);
+      if (!art) return;
+      stopSpeech();
+      modalLang = lang;
+      updateModalText(art);
+      updateModalLangButtons();
+    };
+
+    function updateModalLangButtons() {
+      document.querySelectorAll(".mlang-tab").forEach((btn) => {
+        const active = btn.dataset.mlang === modalLang;
+        btn.className = active
+          ? "mlang-tab py-2 rounded-xl text-xs font-bold bg-museum-navy text-white shadow-sm"
+          : "mlang-tab py-2 rounded-xl text-xs font-bold bg-museum-bg text-museum-ink hover:bg-museum-border/60";
+      });
+    }
+
+    function updateModalText(art) {
+      document.getElementById("m-title").textContent = getText(art.titles, modalLang);
+      document.getElementById("m-artist").textContent = getText(art.artists, modalLang);
+      document.getElementById("m-desc").textContent = getText(art.descriptions, modalLang);
+
+      const historyText = getText(art.histories, modalLang);
+      const historySec = document.getElementById("m-history-section");
+      if (historyText) {
+        document.getElementById("m-history").textContent = historyText;
+        historySec.classList.remove("hidden");
+      } else {
+        historySec.classList.add("hidden");
+      }
+
+      const noteText = getText(art.staffNotes, modalLang);
+      const noteSec = document.getElementById("m-note-section");
+      if (noteText) {
+        document.getElementById("m-note").textContent = noteText;
+        noteSec.classList.remove("hidden");
+      } else {
+        noteSec.classList.add("hidden");
+      }
+    }
+
+    window.playSpeech = function () {
+      const art = artworks.find((a) => a.id === currentModalArtworkId);
+      if (!art) return;
+      if (!("speechSynthesis" in window)) {
+        showToast("お使いのブラウザは音声読み上げに対応していません。", "error");
+        return;
+      }
+      stopSpeech();
+      const title = getText(art.titles, modalLang);
+      const desc = getText(art.descriptions, modalLang);
+      const note = getText(art.staffNotes, modalLang);
+      const speechText = [title, desc, note].filter(Boolean).join("。");
+
+      const localeMap = { ja: "ja-JP", en: "en-US", zh: "zh-CN", ko: "ko-KR" };
+      const utter = new SpeechSynthesisUtterance(speechText);
+      utter.lang = localeMap[modalLang] || "ja-JP";
+      utter.rate = 0.95;
+
+      utter.onstart = () => setAudioUi(true);
+      utter.onend = () => setAudioUi(false);
+      utter.onerror = () => setAudioUi(false);
+
+      window.speechSynthesis.speak(utter);
+      setAudioUi(true);
+    };
+
+    window.stopSpeech = function () {
+      if ("speechSynthesis" in window) {
+        try { window.speechSynthesis.cancel(); } catch (_) {}
+      }
+      setAudioUi(false);
+    };
+
+    function setAudioUi(playing) {
+      const wave = document.getElementById("audio-wave");
+      const label = document.getElementById("audio-state-text");
+      if (!wave || !label) return;
+      if (playing) {
+        wave.classList.remove("hidden");
+        wave.classList.add("flex");
+        label.textContent = "再生中";
+      } else {
+        wave.classList.add("hidden");
+        wave.classList.remove("flex");
+        label.textContent = "待機中";
+      }
+    }
+
+    // ------------------------------------------
+    // スタッフ：作品の追加・編集・削除（Firestore）
+    // ------------------------------------------
+    window.switchFormLangTab = function (lang) {
+      document.querySelectorAll(".flang-panel").forEach((el) => el.classList.add("hidden"));
+      document.getElementById(`flang-panel-${lang}`).classList.remove("hidden");
+      document.querySelectorAll(".flang-tab").forEach((btn) => {
+        const active = btn.dataset.flang === lang;
+        btn.className = active
+          ? "flang-tab px-2.5 py-1 rounded-md text-[11px] font-bold bg-museum-navy text-white"
+          : "flang-tab px-2.5 py-1 rounded-md text-[11px] font-bold text-museum-muted hover:text-museum-navy";
+      });
+    };
+
+    window.handleImageUrlPreview = function () {
+      const url = document.getElementById("f-image-url").value.trim();
+      const wrap = document.getElementById("f-image-preview-wrap");
+      const img = document.getElementById("f-image-preview");
+      if (!url) {
+        wrap.classList.add("hidden");
+        img.removeAttribute("src");
+        return;
+      }
+      try {
+        const parsed = new URL(url);
+        if (parsed.protocol !== "https:") throw new Error("HTTPS required");
+        img.src = url;
+        document.getElementById("f-image-preview-label").textContent = "画像プレビュー（URL）";
+        wrap.classList.remove("hidden");
+      } catch (_) {
+        wrap.classList.add("hidden");
+      }
+    };
+
+    window.resetArtworkForm = function () {
+      stopVoiceInput();
+      document.getElementById("artwork-form").reset();
+      document.getElementById("edit-id").value = "";
+      document.getElementById("edit-existing-image-url").value = "";
+      document.getElementById("edit-existing-image-path").value = "";
+      document.getElementById("f-image-url").value = "";
+      document.getElementById("f-image-preview-wrap").classList.add("hidden");
+      document.getElementById("f-image-preview").src = "";
+      document.getElementById("f-image-required-mark").classList.remove("hidden");
+      document.getElementById("form-error-box").classList.add("hidden");
+      document.getElementById("form-title").innerHTML = '<i class="fa-solid fa-plus-circle text-museum-gold"></i><span>新しい展示作品を追加</span>';
+      document.getElementById("btn-save-text").textContent = "クラウドに保存する";
+      document.getElementById("btn-form-cancel").classList.add("hidden");
+      switchFormLangTab("ja");
+    };
+
+    window.handleArtworkSave = async function (e) {
+      e.preventDefault();
+      const errBox = document.getElementById("form-error-box");
+      const savingBox = document.getElementById("form-saving-box");
+      const savingText = document.getElementById("form-saving-text");
+      const saveBtn = document.getElementById("btn-save-artwork");
+      errBox.classList.add("hidden");
+
+      if (!isFirebaseReady || !db) {
+        errBox.textContent = "Firebaseが未接続のため保存できません。FIREBASE_CONFIG を設定してください。";
+        errBox.classList.remove("hidden");
+        return;
+      }
+      if (!currentUser) {
+        errBox.textContent = "スタッフとしてログインしていません。再度ログインしてください。";
+        errBox.classList.remove("hidden");
+        return;
+      }
+
+      const editId = document.getElementById("edit-id").value.trim();
+      let imageUrl = document.getElementById("f-image-url").value.trim() || document.getElementById("edit-existing-image-url").value.trim();
+      if (!editId && !imageUrl) {
+        errBox.textContent = "作品画像のURLを入力してください。";
+        errBox.classList.remove("hidden");
+        return;
+      }
+      if (imageUrl) {
+        try {
+          const parsedImageUrl = new URL(imageUrl);
+          if (parsedImageUrl.protocol !== "https:") throw new Error("HTTPS required");
+        } catch (_) {
+          errBox.textContent = "画像URLは https:// から始まる正しいURLを入力してください。";
+          errBox.classList.remove("hidden");
+          return;
+        }
+      }
+
+      saveBtn.disabled = true;
+      savingBox.classList.remove("hidden");
+
+      try {
+        // 1. 今週のおすすめがONの場合、他の作品のフラグを先に解除
+        const isWeeklyPick = document.getElementById("f-weekly-pick").checked;
+        if (isWeeklyPick) {
+          savingText.textContent = "今週のおすすめ設定を更新しています...";
+          const batch = writeBatch(db);
+          artworks.forEach((item) => {
+            if (item.id !== editId && item.isWeeklyPick) {
+              batch.update(doc(db, COLLECTION_NAME, item.id), { isWeeklyPick: false });
+            }
+          });
+          await batch.commit();
+        }
+
+        // 3. 保存データ作成
+        const payload = {
+          code: document.getElementById("f-code").value.trim(),
+          era: document.getElementById("f-era").value,
+          genre: document.getElementById("f-genre").value,
+          isWeeklyPick,
+          imageUrl,
+          titles: {
+            ja: document.getElementById("f-title-ja").value.trim(),
+            en: document.getElementById("f-title-en").value.trim(),
+            zh: document.getElementById("f-title-zh").value.trim(),
+            ko: document.getElementById("f-title-ko").value.trim(),
+          },
+          artists: {
+            ja: document.getElementById("f-artist-ja").value.trim(),
+            en: document.getElementById("f-artist-en").value.trim(),
+            zh: document.getElementById("f-artist-zh").value.trim(),
+            ko: document.getElementById("f-artist-ko").value.trim(),
+          },
+          descriptions: {
+            ja: document.getElementById("f-desc-ja").value.trim(),
+            en: document.getElementById("f-desc-en").value.trim(),
+            zh: document.getElementById("f-desc-zh").value.trim(),
+            ko: document.getElementById("f-desc-ko").value.trim(),
+          },
+          histories: {
+            ja: document.getElementById("f-history-ja").value.trim(),
+            en: document.getElementById("f-history-en").value.trim(),
+            zh: document.getElementById("f-history-zh").value.trim(),
+            ko: document.getElementById("f-history-ko").value.trim(),
+          },
+          staffNotes: {
+            ja: document.getElementById("f-note-ja").value.trim(),
+            en: document.getElementById("f-note-en").value.trim(),
+            zh: document.getElementById("f-note-zh").value.trim(),
+            ko: document.getElementById("f-note-ko").value.trim(),
+          },
+          updatedAt: serverTimestamp(),
+          updatedBy: currentUser.uid
+        };
+
+        // 4. Firestoreへ保存
+        savingText.textContent = "作品情報をデータベース（Firestore）に保存しています...";
+        if (editId) {
+          await updateDoc(doc(db, COLLECTION_NAME, editId), payload);
+          showToast("作品情報を更新しました。", "success");
+        } else {
+          payload.createdAt = serverTimestamp();
+          await addDoc(collection(db, COLLECTION_NAME), payload);
+          showToast("新しい作品をクラウドに保存しました。", "success");
+        }
+
+        resetArtworkForm();
+      } catch (err) {
+        console.error("作品保存エラー:", err);
+        errBox.textContent = `保存に失敗しました。権限またはネットワークをご確認ください。詳細: ${err.message}`;
+        errBox.classList.remove("hidden");
+        showToast("保存に失敗しました。エラー内容をご確認ください。", "error");
+      } finally {
+        savingBox.classList.add("hidden");
+        saveBtn.disabled = false;
+      }
+    };
+
+    window.editArtwork = function (id) {
+      const art = artworks.find((a) => a.id === id);
+      if (!art) return;
+
+      document.getElementById("edit-id").value = art.id;
+      document.getElementById("edit-existing-image-url").value = art.imageUrl || "";
+      document.getElementById("edit-existing-image-path").value = "";
+      document.getElementById("f-image-url").value = art.imageUrl || "";
+      document.getElementById("f-code").value = art.code || "";
+      document.getElementById("f-era").value = art.era || "江戸時代";
+      document.getElementById("f-genre").value = art.genre || "絵画・書画";
+      document.getElementById("f-weekly-pick").checked = Boolean(art.isWeeklyPick);
+
+      ["ja", "en", "zh", "ko"].forEach((lang) => {
+        document.getElementById(`f-title-${lang}`).value = art.titles?.[lang] || "";
+        document.getElementById(`f-artist-${lang}`).value = art.artists?.[lang] || "";
+        document.getElementById(`f-desc-${lang}`).value = art.descriptions?.[lang] || "";
+        document.getElementById(`f-history-${lang}`).value = art.histories?.[lang] || "";
+        document.getElementById(`f-note-${lang}`).value = art.staffNotes?.[lang] || "";
+      });
+
+      if (art.imageUrl) {
+        document.getElementById("f-image-preview").src = art.imageUrl;
+        document.getElementById("f-image-preview-label").textContent = "現在の登録画像（URLを変更できます）";
+        document.getElementById("f-image-preview-wrap").classList.remove("hidden");
+      }
+      document.getElementById("f-image-required-mark").classList.add("hidden");
+      document.getElementById("form-title").innerHTML = '<i class="fa-solid fa-pen-to-square text-museum-gold"></i><span>展示作品を編集中</span>';
+      document.getElementById("btn-save-text").textContent = "変更をクラウドに保存";
+      document.getElementById("btn-form-cancel").classList.remove("hidden");
+      document.getElementById("artwork-form").scrollIntoView({ behavior: "smooth", block: "start" });
+    };
+
+    window.confirmDeleteArtwork = function (id) {
+      const art = artworks.find((a) => a.id === id);
+      if (!art) return;
+      const title = art.titles?.ja || art.code || "この作品";
+      openConfirmModal(
+        "作品の削除",
+        `「${title}」の作品情報をクラウドデータベースから削除します。GitHubに置いた画像ファイルは削除されません。よろしいですか？`,
+        async () => {
+          try {
+            await deleteDoc(doc(db, COLLECTION_NAME, id));
+            if (document.getElementById("edit-id").value === id) {
+              resetArtworkForm();
+            }
+            showToast(`「${title}」を削除しました。`, "success");
+          } catch (err) {
+            console.error("削除エラー:", err);
+            showToast(`削除に失敗しました: ${err.message}`, "error");
+          }
+        }
+      );
+    };
+
+    function renderStaffList() {
+      const listEl = document.getElementById("staff-artwork-list");
+      const countEl = document.getElementById("staff-list-count");
+      if (!listEl || !countEl) return;
+      countEl.textContent = artworks.length;
+
+      if (artworks.length === 0) {
+        listEl.innerHTML = `<p class="text-xs text-museum-muted text-center py-8">登録済みの作品はありません（0件）。左のフォームから追加してください。</p>`;
+        return;
+      }
+
+      listEl.innerHTML = artworks.map((art) => {
+        const title = art.titles?.ja || "";
+        const img = art.imageUrl || "https://placehold.co/120x120/14213D/F6F0E2?text=IMG";
+        return `
+          <div class="flex items-center gap-3 p-3 rounded-xl bg-museum-bg/80 border border-museum-border">
+            <img src="${escapeAttr(img)}" alt="${escapeAttr(title)}"
+              class="w-14 h-14 rounded-lg object-cover border border-museum-border shrink-0 bg-stone-100">
+            <div class="min-w-0 flex-1 space-y-0.5">
+              <div class="flex items-center gap-1.5 flex-wrap">
+                ${art.code ? `<span class="text-[10px] font-mono font-bold text-museum-navy">${escapeHtml(art.code)}</span>` : ""}
+                <span class="text-[10px] px-1.5 py-0.5 rounded bg-white border border-museum-border text-museum-muted">${escapeHtml(art.era || "")}</span>
+                ${art.isWeeklyPick ? `<span class="text-[9px] px-1.5 py-0.5 rounded bg-museum-gold text-white font-bold">おすすめ</span>` : ""}
+              </div>
+              <p class="text-xs font-bold text-museum-navy truncate">${escapeHtml(title)}</p>
+            </div>
+            <div class="flex items-center gap-1.5 shrink-0">
+              <button type="button" onclick="editArtwork('${escapeAttr(art.id)}')" aria-label="編集"
+                class="w-8 h-8 rounded-lg bg-white hover:bg-museum-goldLight text-museum-navy border border-museum-border flex items-center justify-center transition">
+                <i class="fa-solid fa-pen text-xs"></i>
+              </button>
+              <button type="button" onclick="confirmDeleteArtwork('${escapeAttr(art.id)}')" aria-label="削除"
+                class="w-8 h-8 rounded-lg bg-white hover:bg-red-50 text-museum-muted hover:text-red-600 border border-museum-border flex items-center justify-center transition">
+                <i class="fa-solid fa-trash text-xs"></i>
+              </button>
+            </div>
+          </div>
+        `;
+      }).join("");
+    }
+
+    // ------------------------------------------
+    // 共通UIヘルパー（トースト・確認モーダル・エスケープ）
+    // ------------------------------------------
+    function showToast(message, type = "info") {
+      const container = document.getElementById("toast-container");
+      if (!container) return;
+
+      const toast = document.createElement("div");
+      const colorMap = {
+        success: "bg-emerald-700 text-white border-emerald-600",
+        error: "bg-red-700 text-white border-red-600",
+        info: "bg-museum-navy text-white border-museum-gold/40"
+      };
+      const iconMap = {
+        success: "fa-circle-check text-emerald-300",
+        error: "fa-circle-exclamation text-red-300",
+        info: "fa-circle-info text-museum-gold"
+      };
+
+      toast.className = `pointer-events-auto flex items-center gap-2.5 px-4 py-3 rounded-xl border shadow-lg text-xs font-bold transition-all duration-300 opacity-0 translate-y-2 ${colorMap[type] || colorMap.info}`;
+      toast.innerHTML = `<i class="fa-solid ${iconMap[type] || iconMap.info} shrink-0"></i><span class="leading-snug">${escapeHtml(message)}</span>`;
+
+      container.appendChild(toast);
+      requestAnimationFrame(() => {
+        toast.classList.remove("opacity-0", "translate-y-2");
+      });
+
+      setTimeout(() => {
+        toast.classList.add("opacity-0", "translate-y-2");
+        setTimeout(() => toast.remove(), 300);
+      }, 3200);
+    }
+
+    function openConfirmModal(title, message, onConfirm) {
+      const modal = document.getElementById("confirm-modal");
+      const titleEl = document.getElementById("confirm-modal-title");
+      const msgEl = document.getElementById("confirm-modal-message");
+      const cancelBtn = document.getElementById("confirm-modal-cancel");
+      const okBtn = document.getElementById("confirm-modal-ok");
+      if (!modal || !titleEl || !msgEl || !cancelBtn || !okBtn) return;
+
+      titleEl.textContent = title;
+      msgEl.textContent = message;
+      modal.classList.remove("hidden");
+
+      const closeModal = () => {
+        modal.classList.add("hidden");
+        cancelBtn.onclick = null;
+        okBtn.onclick = null;
+      };
+
+      cancelBtn.onclick = closeModal;
+      okBtn.onclick = async () => {
+        closeModal();
+        if (typeof onConfirm === "function") {
+          await onConfirm();
+        }
+      };
+    }
+
+    function escapeHtml(str) {
+      if (str === null || str === undefined) return "";
+      return String(str)
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;")
+        .replace(/'/g, "&#39;");
+    }
+
+    function escapeAttr(str) {
+      return escapeHtml(str);
+    }
+
+    // ------------------------------------------
+    // スタッフ：音声文字起こし機能（Web Speech API）
+    // ------------------------------------------
+    let speechRecognition = null;
+    let isRecordingVoice = false;
+    let activeVoiceBtnId = null;
+    let activeVoiceStatusId = null;
+    let activeVoiceTargetId = null;
+    let voiceBaseText = "";
+
+    window.toggleVoiceInput = function (targetId, btnId, statusId) {
+      if (isRecordingVoice) {
+        stopVoiceInput();
+        return;
+      }
+
+      const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+      if (!SpeechRecognition) {
+        showToast("お使いのブラウザは音声文字起こしに対応していません。Chrome や Safari をお試しください。", "error");
+        return;
+      }
+
+      const targetEl = document.getElementById(targetId);
+      const btnEl = document.getElementById(btnId);
+      const statusEl = document.getElementById(statusId);
+      if (!targetEl || !btnEl) return;
+
+      activeVoiceTargetId = targetId;
+      activeVoiceBtnId = btnId;
+      activeVoiceStatusId = statusId;
+      voiceBaseText = targetEl.value ? targetEl.value.trimEnd() + "\n" : "";
+
+      try {
+        speechRecognition = new SpeechRecognition();
+        speechRecognition.lang = "ja-JP";
+        speechRecognition.continuous = true;
+        speechRecognition.interimResults = true;
+
+        speechRecognition.onstart = () => {
+          isRecordingVoice = true;
+          btnEl.className = "inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-red-600 hover:bg-red-700 text-white border border-red-700 text-[11px] font-bold transition shadow-sm";
+          btnEl.innerHTML = '<i class="fa-solid fa-stop"></i><span>文字起こしを停止</span>';
+          if (statusEl) statusEl.classList.remove("hidden");
+        };
+
+        speechRecognition.onresult = (event) => {
+          let finalTranscript = "";
+          let interimTranscript = "";
+          for (let i = 0; i < event.results.length; i++) {
+            const transcript = event.results[i][0].transcript;
+            if (event.results[i].isFinal) {
+              finalTranscript += transcript;
+            } else {
+              interimTranscript += transcript;
+            }
+          }
+          targetEl.value = voiceBaseText + finalTranscript + interimTranscript;
+          targetEl.scrollTop = targetEl.scrollHeight;
+        };
+
+        speechRecognition.onerror = (event) => {
+          console.error("音声認識エラー:", event.error);
+          if (event.error === "not-allowed") {
+            showToast("マイクの使用が許可されていません。ブラウザの設定をご確認ください。", "error");
+          } else if (event.error !== "no-speech") {
+            showToast("音声認識中にエラーが発生しました。", "error");
+          }
+          stopVoiceInput();
+        };
+
+        speechRecognition.onend = () => {
+          if (isRecordingVoice) {
+            stopVoiceInput();
+          }
+        };
+
+        speechRecognition.start();
+      } catch (err) {
+        console.error("音声認識開始エラー:", err);
+        showToast("音声文字起こしを開始できませんでした。", "error");
+        stopVoiceInput();
+      }
+    };
+
+    function stopVoiceInput() {
+      isRecordingVoice = false;
+      if (speechRecognition) {
+        try {
+          speechRecognition.stop();
+        } catch (_) {}
+        speechRecognition = null;
+      }
+      if (activeVoiceBtnId) {
+        const btnEl = document.getElementById(activeVoiceBtnId);
+        if (btnEl) {
+          btnEl.className = "inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-museum-goldLight hover:bg-museum-gold/20 text-museum-navy border border-museum-gold/40 text-[11px] font-bold transition shadow-sm";
+          btnEl.innerHTML = '<i class="fa-solid fa-microphone text-museum-gold"></i><span>音声で文字起こし</span>';
+        }
+      }
+      if (activeVoiceStatusId) {
+        const statusEl = document.getElementById(activeVoiceStatusId);
+        if (statusEl) statusEl.classList.add("hidden");
+      }
+      activeVoiceBtnId = null;
+      activeVoiceStatusId = null;
+      activeVoiceTargetId = null;
+    }
+
+    // 起動
+    initFirebase();
+  </script>
+</body>
+</html>
